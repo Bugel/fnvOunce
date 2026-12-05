@@ -41,5 +41,6 @@ if [ ! -d "$D/build" ]; then
     echo "seeded $n objects from $FAST/build"
 fi
 exec podman run --rm -v "$RECOMP:/src:ro" -v "$ROOT:/native" -w /native/build/switch2 -e DEVKITPRO=/opt/devkitpro \
+    -e TSO="${TSO:-1}" \
     fnv-ounce sh -c '. /opt/devkitpro/switch2vars.sh >/dev/null 2>&1; export PATH=/opt/devkitpro/tools/bin:$PATH;
                      exec nice -n 10 make -j'"${JOBS:-6}"

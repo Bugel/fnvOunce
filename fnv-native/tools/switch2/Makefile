@@ -17,7 +17,7 @@ include $(DEVKITPRO)/libounce/switch2_rules
 
 APP_TITLE	:=	Fallout NV (native port)
 APP_AUTHOR	:=	buges85
-APP_VERSION	:=	1.10
+APP_VERSION	:=	1.11
 TARGET		:=	fnv_native
 BUILD		:=	build
 INCLUDES	:=
@@ -41,10 +41,11 @@ HANDSRC	:=	$(notdir $(wildcard $(NATIVE)/src/guest/hand_*.cpp))
 
 OPT		?=	-O2 -flto=16
 EXTRA	?=
+export TSO	?=	1
 ARCH	:=	$(SWITCH2_CPU) -mtp=soft -fPIE
 CFLAGS	:=	$(OPT) -ffunction-sections -fdata-sections $(ARCH) -w \
 			-fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks \
-			-DFNV_GUEST_BASE_RUNTIME -DFNV_HAVE_VORBIS -DFNV_HAVE_MPG123 -DFNV_HAVE_FFMPEG $(EXTRA)
+			-DFNV_GUEST_BASE_RUNTIME -DFNV_HAVE_VORBIS -DFNV_HAVE_MPG123 -DFNV_HAVE_FFMPEG -DFNV_TSO_BUILD=$(TSO) $(EXTRA)
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -I$(PORTSRC) -I$(VKD3D)/include -I$(NATIVE)/include -I$(NATIVE)/hook
 CXXFLAGS	:= $(CFLAGS) -std=gnu++17
 ASFLAGS	:=	$(ARCH)
@@ -78,4 +79,9 @@ all	:	$(OUTPUT).nro
 $(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp
 $(OUTPUT).elf	:	$(OFILES)
 -include $(DEPENDS)
+# x86 store order for the game's own code, the shards and the hand ports (fnv_recomp.h FNV_TSO_STORES): its spinlocks
+# release with plain stores. `make TSO=0` builds without it.
+ifeq ($(TSO),1)
+recomp_%.o hand_%.o: CXXFLAGS += -DFNV_TSO_STORES
+endif
 endif

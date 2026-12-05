@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.11 (2026-12-05)
+
+### Fixed
+
+- **Crash after several minutes of play** (an object's data replaced by a number, e.g. while an NPC's 3D model was
+  loading). The game's threads guard shared data with spinlocks that they release with a plain memory write. On a PC
+  that is safe, because x86 makes every write visible to other cores in program order. The Switch's ARM cores don't,
+  so another thread could see the lock as free before the data written under it, and two lists ended up sharing one
+  node. The game's own code now writes memory in x86 order (ARM release stores). Writes to a thread's own stack, about
+  70% of all writes, need no ordering and stay plain (`tools/stack_stores.py`), so the frame rate is the same as 1.10.
+  Tested for 30 minutes with no crash; it used to crash after about 8.
+
+### Added
+
+- `fnv_hang.log`: if no frame is shown for 8 seconds, the game writes where each of its threads is stuck, so a freeze
+  can be traced.
+- The log's first lines say whether the x86 store order is on.
+
+### Changed
+
+- The Switch build has a `TSO` option (`TSO=0` builds without the x86 store order).
+
 ## 1.10 (2026-12-05)
 
 ### Fixed

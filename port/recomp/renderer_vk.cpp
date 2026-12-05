@@ -2361,6 +2361,9 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debug_cb(VkDebugUtilsMessageSeverityFlagBitsEXT s
 }
 } // namespace
 
+// frames presented so far (host_posix.cpp's hang watchdog on the Switch)
+uint64_t rvk_present_count() { return g_present_count.load(std::memory_order_relaxed); }
+
 bool rvk_init(const RvkWindow& win)
 {
     g_win_w = win.width;

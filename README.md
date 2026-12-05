@@ -5,7 +5,7 @@ Fallout: New Vegas running natively on the Nintendo Switch 2 as homebrew.
 The original PC `FalloutNV.exe` is statically recompiled to native ARM64 code: no emulator, no JIT. A platform layer
 stands in for Windows, Direct3D 9 (rendered through Vulkan) and DirectSound.
 
-**Status:** version 1.10. Playable, work in progress. Runs at full 1080p; frame rate depends on the scene (60 fps in
+**Status:** version 1.11. Playable, work in progress. Runs at full 1080p; frame rate depends on the scene (60 fps in
 open areas, lower in busy ones). Saving works. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 You need your own PC copy of the game. This project contains no game files.
@@ -62,14 +62,14 @@ ones:
 | Option | Meaning |
 | --- | --- |
 | `FNV_NATIVE_OFF=` | hex addresses of native functions to leave to the original code (comma-separated), `hand` for all hand ports, or `all` |
-| `FNV_ALPHA_SORT_NATIVE=0` | `1` turns on the native alpha-pass sort (off in 1.10: it can hang long sessions) |
-| `FNV_PAR_WALK=0` | `1` turns on the parallel culling walk (off in 1.10 until it has had more testing) |
+| `FNV_ALPHA_SORT_NATIVE=0` | `1` turns on the native alpha-pass sort (off: it can hang long sessions) |
+| `FNV_PAR_WALK=0` | `1` turns on the parallel culling walk (off until it has had more testing) |
 | `FNV_JOB_WORKERS=3` | worker threads for the parallel parts |
 
 Saves are in `sdmc:/switch/fnv/docs/My Games/FalloutNV/`. A new save shows up on the card a few seconds after saving.
 To update, replace only `fnv.nro` (and `fnv_native.ini`); your saves and data stay.
 
-If something goes wrong, `sdmc:/switch/fnv/fnv.log` has the log of the last run.
+If something goes wrong, `sdmc:/switch/fnv/fnv.log` has the log of the last run. If the game freezes, `sdmc:/switch/fnv/fnv_hang.log` says where each game thread was stuck.
 
 ## Building from source
 
@@ -107,10 +107,12 @@ sh tools/build_switch2.sh                                 # build/switch2/fnv_na
 ```
 
 The plain build without fnv-native is `sh tools/switch2/build.sh port/switch2/fnv_fast make -j8` (in `fnvOunce`). It
-gives `port/switch2/fnv_fast/fnv.nro`, but that one lacks the 1.10 crash fixes.
+gives `port/switch2/fnv_fast/fnv.nro`, but that one lacks the crash fixes in fnv-native.
 
 `fnv-native` finds the `fnvOunce` folder by itself (or set `RECOMP=/path/to/fnvOunce`). The first build compiles
 everything and takes a while; the compiler needs 1–2 GB of RAM per job (`JOBS=6` by default).
+`TSO=0 sh tools/build_switch2.sh` builds without the x86 store order (see the changelog; delete `build/switch2/build`
+when switching, since make does not notice the change).
 `tools/build_hooked.py` builds the PC (Linux) version with the hooks, for testing.
 
 How the recompiler works is in [docs/RECOMP.md](docs/RECOMP.md). The browser build is described in

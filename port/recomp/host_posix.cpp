@@ -74,6 +74,7 @@ extern "C" { uintptr_t fnv_gb; }     // where the kernel put the window (as ASLR
 
 extern "C" void pal_frame_done_notify();
 void host_thread_place(int role);                     // below: which core a thread runs on (Switch)
+uint64_t rvk_present_count();                       // renderer_vk.cpp: frames presented (Switch hang watchdog)
 
 namespace {
 struct ImportInfo { const char* dll; const char* name; const char* real; uint32_t arg_bytes; int cdecl_; };
@@ -767,6 +768,63 @@ void profiler(void*)
     }
 }
 #endif
+#ifdef __SWITCH__
+// Hang watchdog (Switch): a freeze leaves no trace in fnv.log, because the log only reaches the card once a second and
+// a stuck game can starve that thread too. When no frame has been presented for 8 s (again at 16 and 24 s), this writes
+// every game thread's guest call stack and its last platform call to fnv_hang.log, through its own FILE and without
+// taking any lock a stuck thread could hold. It runs above the game threads' priority, so a spinning thread can't
+// starve it. Return addresses come from a scan of each guest stack (as the profiler does), so some may be stale.
+std::string g_hang_path;
+static bool hang_retaddr(uint32_t v)
+{
+    if (v < g_image_lo + 0x1005 || v >= 0x00fdf000u) return false;
+    return M8(v - 5) == 0xe8 || M8(v - 6) == 0xff || M8(v - 2) == 0xff || M8(v - 3) == 0xff;
+}
+static void hang_dump(int seconds)
+{
+    if (g_log_mx.try_lock()) { if (g_log) fflush(g_log); g_log_mx.unlock(); }   // the main log's last lines, if free
+    FILE* f = fopen(g_hang_path.c_str(), "a");
+    if (!f) return;
+    const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_t0).count();
+    fprintf(f, "==== no frame for %d s (%.1f s since start, %llu frames, stage %u) ====\n", seconds, t,
+            (unsigned long long)rvk_present_count(), (unsigned)g_pal_boot.stage);
+    const int n = std::min<int>(g_nthreads.load(), 256);
+    for (int i = 0; i < n; ++i)
+    {
+        HostThread* ht = g_all_threads[i];
+        if (!ht) continue;
+        const uint32_t esp = ht->cpu.esp, lo = ht->stack_lo, hi = ht->stack_hi;
+        const uint32_t hb = fnv_host_base() + 16u * ht->cpu.host_index;
+        fprintf(f, "thread %d%s esp=%08x eax=%08x ecx=%08x edx=%08x last platform call: %s\n", i,
+                ht == g_main_ht ? " (main)" : "", esp, ht->cpu.eax, ht->cpu.ecx, ht->cpu.edx, fnv_host_name(hb));
+        if (esp < lo || esp >= hi) { fprintf(f, "  (esp outside its stack)\n"); continue; }
+        int shown = 0;
+        for (uint32_t p = esp; p + 4 <= hi && p < esp + 0x3000 && shown < 28; p += 4)
+        {
+            const uint32_t v = M32(p);
+            if (!hang_retaddr(v)) continue;
+            fprintf(f, "%s%08x", shown % 8 ? " " : "  ", v);
+            if (++shown % 8 == 0) fputc('\n', f);
+        }
+        if (shown % 8) fputc('\n', f);
+    }
+    fclose(f);
+}
+void hang_watch(void*)
+{
+    svcSetThreadPriority(CUR_THREAD_HANDLE, 0x20);   // above the game's threads (libnx default 0x2c)
+    uint64_t last = 0;
+    int still = 0, dumps = 0;
+    for (;;)
+    {
+        svcSleepThread(1000000000ll);
+        const uint64_t frames = rvk_present_count();
+        if (frames != last || frames == 0) { last = frames; still = 0; continue; }
+        ++still;
+        if (still % 8 == 0 && still <= 24 && dumps < 6) { ++dumps; hang_dump(still); }
+    }
+}
+#endif
 void start_profiler(bool on)
 {
     if (on && !g_profile.exchange(true)) fnv_host_spawn(profiler, nullptr);
@@ -1086,6 +1144,8 @@ int main(int argc, char** argv)
     g_log = fopen((here + "/fnv.log").c_str(), "w");
     if (g_log) setvbuf(g_log, nullptr, _IOFBF, 1 << 16);
     g_prof_path = here + "/fnv_prof.txt";
+    g_hang_path = here + "/fnv_hang.log";
+    remove(g_hang_path.c_str());                     // only this run's hangs
     logf("[switch] fnv for Switch 2 (built %s %s); folder %s\n", __DATE__, __TIME__, here.c_str());
     std::set_terminate([] {                          // an uncaught C++ exception: its message first
         const char* m = "unknown";
@@ -1152,6 +1212,9 @@ int main(int argc, char** argv)
     }
     if (const char* st = getenv("FNV_START")) if (!strcmp(st, "quick")) pal_start_quick();
     fnv_host_spawn(watch_boot, nullptr);
+#ifdef __SWITCH__
+    fnv_host_spawn(hang_watch, nullptr);
+#endif
 #ifndef __SWITCH__
     if (getenv("FNV_PROFILE_FILE")) g_prof_path = getenv("FNV_PROFILE_FILE");
     if (getenv("FNV_PROFILE")) start_profiler(atoi(getenv("FNV_PROFILE")) != 0);

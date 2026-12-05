@@ -246,6 +246,11 @@ void load_settings()
     snprintf(m, sizeof m, "[switch] settings: show_fps=%d profile=%d graphics=%s threads=%d frames_ahead=%d barriers=%s layouts=%s crash_log=%s\n",
              show_fps ? 1 : 0, profile ? 1 : 0, graphics.c_str(), threads ? 1 : 0, frames_ahead, barriers.c_str(), layouts.c_str(), crash.c_str());
     fnv_host_log(m);
+#if defined(FNV_TSO_BUILD) && FNV_TSO_BUILD
+    fnv_host_log("[switch] x86 store order: on (the game's stores are release stores)\n");
+#else
+    fnv_host_log("[switch] x86 store order: off\n");
+#endif
 }
 // The CPU bus clock. libnx starts a homebrew app at the system default (about 1100 MHz on this console), not the
 // rate the hardware can sustain, and FNV is bound on its main thread, so the game runs the CPU well below spec. This

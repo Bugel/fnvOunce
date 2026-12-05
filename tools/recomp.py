@@ -601,6 +601,8 @@ def main():
     for old in OUT.glob('recomp_*.cpp'):
         if old.name not in names_out:
             old.unlink()
+    import stack_stores                              # own-stack accesses stay plain stores under FNV_TSO_STORES
+    shards = [stack_stores.mark(src)[0] for src in shards]
     for k, src in enumerate(shards):                 # unchanged shards keep their timestamps (make rebuilds less)
         path = OUT / ('recomp_%02d.cpp' % k)
         if not path.exists() or path.read_text() != src:

@@ -94,12 +94,74 @@ extern "C" uintptr_t fnv_gb;
 #ifndef FNV_GB_LOCAL
 #define FNV_GB_LOCAL (void)0
 #endif
+#if defined(FNV_TSO_STORES)
+// x86 store order on a weakly ordered host (Switch 2, aarch64). On x86 every store becomes visible to other cores in
+// program order, and the game relies on it: its spinlocks are taken with InterlockedCompareExchange but released with
+// a plain `mov [lock], 0` (e.g. the list-node pool, 0x00a638f5). As plain C stores, the release could be seen before
+// the writes made under the lock, and another thread then took the same pool node. Here every guest store is a
+// release store (stlr): it is ordered after all earlier loads and stores of this thread, as on x86. Loads stay plain;
+// the side taking a lock does so through a seq_cst Interlocked call. A store stlr can't do (unaligned) is fenced.
+// FnvGRef is what M8..MD give: a read converts, a write goes through fnv_st_rel. It can't be copied, so it can't slip
+// into printf-style varargs or a reference by mistake (those fail to compile).
+template <class T> struct FnvStU;
+template <> struct FnvStU<uint8_t> { typedef uint8_t U; };
+template <> struct FnvStU<uint16_t> { typedef uint16_t U; };
+template <> struct FnvStU<uint32_t> { typedef uint32_t U; };
+template <> struct FnvStU<uint64_t> { typedef uint64_t U; };
+template <> struct FnvStU<float> { typedef uint32_t U; };
+template <> struct FnvStU<double> { typedef uint64_t U; };
+// stlr needs an aligned address; the rare unaligned store is a fence and a plain store, inline (a call here makes every
+// store site save registers: tried, +4 million stores and a 160 MB NRO).
+template <class T>
+static inline __attribute__((always_inline)) void fnv_st_rel(uintptr_t p, T v)
+{
+    typedef typename FnvStU<T>::U U;
+    U u;
+    memcpy(&u, &v, sizeof u);
+    if (sizeof(U) == 1 || __builtin_expect((p & (sizeof(U) - 1)) == 0, 1))
+        __atomic_store_n((U*)p, u, __ATOMIC_RELEASE);
+    else
+    {
+        __atomic_thread_fence(__ATOMIC_RELEASE);
+        memcpy((void*)p, &u, sizeof u);
+    }
+}
+template <class T>
+struct FnvGRef
+{
+    uintptr_t p;
+    FnvGRef(const FnvGRef&) = delete;
+    inline __attribute__((always_inline)) operator T() const { return *(const T*)p; }
+    inline __attribute__((always_inline)) const FnvGRef& operator=(T v) const { fnv_st_rel<T>(p, v); return *this; }
+    inline __attribute__((always_inline)) const FnvGRef& operator=(const FnvGRef& o) const { return *this = (T)o; }
+    inline const FnvGRef& operator+=(T v) const { return *this = (T)((T)*this + v); }
+    inline const FnvGRef& operator-=(T v) const { return *this = (T)((T)*this - v); }
+    inline const FnvGRef& operator*=(T v) const { return *this = (T)((T)*this * v); }
+    inline const FnvGRef& operator/=(T v) const { return *this = (T)((T)*this / v); }
+};
+#define FNV_GREF(T, a) (FnvGRef<T>{FNV_G(a)})
+#define M8(a) FNV_GREF(uint8_t, a)
+#define M16(a) FNV_GREF(uint16_t, a)
+#define M32(a) FNV_GREF(uint32_t, a)
+#define M64(a) FNV_GREF(uint64_t, a)
+#define MF(a) FNV_GREF(float, a)
+#define MD(a) FNV_GREF(double, a)
+#else
 #define M8(a) (*(uint8_t*)FNV_G(a))
 #define M16(a) (*(uint16_t*)FNV_G(a))
 #define M32(a) (*(uint32_t*)FNV_G(a))
 #define M64(a) (*(uint64_t*)FNV_G(a))
 #define MF(a) (*(float*)FNV_G(a))
 #define MD(a) (*(double*)FNV_G(a))
+#endif
+// The thread's own stack (tools/stack_stores.py marks these accesses): always plain, even with FNV_TSO_STORES, since
+// no other thread reads it.
+#define MS8(a) (*(uint8_t*)FNV_G(a))
+#define MS16(a) (*(uint16_t*)FNV_G(a))
+#define MS32(a) (*(uint32_t*)FNV_G(a))
+#define MS64(a) (*(uint64_t*)FNV_G(a))
+#define MSF(a) (*(float*)FNV_G(a))
+#define MSD(a) (*(double*)FNV_G(a))
 #define X(i) (s.xmm[i])
 
 // tools/stack_slots.py: frame slots promoted to locals keep their raw bits (uint32_t / uint64_t); float and double
@@ -155,8 +217,8 @@ struct FnvSlotChk
 #define FNV_SLL(n, a) memcpy(&(n), (const void*)FNV_G(a), sizeof(n))
 #endif
 #define MMX(i) (s.mm[i])
-#define PUSH(v) do { uint32_t v__ = (uint32_t)(v); s.esp -= 4; M32(s.esp) = v__; } while (0)
-#define POP() (s.esp += 4, M32(s.esp - 4))
+#define PUSH(v) do { uint32_t v__ = (uint32_t)(v); s.esp -= 4; MS32(s.esp) = v__; } while (0)   // own stack: plain
+#define POP() (s.esp += 4, MS32(s.esp - 4))
 #define ST(i) (s.st[s.depth - 1 - (i)])
 #define FPUSH(v) do { double v__ = (v); s.st[s.depth++] = v__; } while (0)
 #define FPOP() (s.depth--)
