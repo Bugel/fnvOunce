@@ -73,16 +73,23 @@ If something goes wrong, `sdmc:/switch/fnv/fnv.log` has the log of the last run.
 
 ## Building from source
 
-Needs Linux with Python 3 (with `capstone`), git, podman and mingw-w64 (for the Windows headers:
-`sudo apt install mingw-w64`), and your own `FalloutNV.exe`. The recompiler reads the
-game's function list from [fnv_decomp](https://github.com/momusdigital/fnv_decomp), cloned next to this folder:
+Needs Linux with Python 3, git, podman, LLVM (for `llvm-objdump`) and mingw-w64 (for the Windows headers). On
+Debian or Ubuntu: `sudo apt install python3 git podman llvm mingw-w64`.
+
+You also need your own `FalloutNV.exe`, version 1.4.0.525, with its code unencrypted: the Steam file as installed is
+encrypted and does not work (see fnv_decomp's README). `python3 tools/exe_check.py /path/to/FalloutNV.exe` must print
+`probes matched: 16/16`.
+
+The recompiler reads the game's function list from [fnv_decomp](https://github.com/momusdigital/fnv_decomp), cloned
+next to this folder:
 
 ```bash
 git clone https://github.com/Bugel/fnvOunce
 git clone https://github.com/momusdigital/fnv_decomp      # must sit next to fnvOunce (or set FNV_DECOMP=/path)
 cd fnvOunce
+python3 tools/exe_check.py /path/to/FalloutNV.exe                       # must say: probes matched: 16/16
 podman build -t fnv-ounce -f tools/switch2/Containerfile tools/switch2   # once: the Switch toolchain
-tools/switch2/build_vkd3d.sh                                              # once: the shader translator, for Switch
+sh tools/switch2/build_vkd3d.sh                                           # once: the shader translator, for Switch
 python3 tools/recomp.py --exe /path/to/FalloutNV.exe                      # recompile the game code (out/recomp)
 python3 tools/gen_import_table.py --exe /path/to/FalloutNV.exe            # tables the platform layer includes
 python3 tools/gen_com_tables.py
@@ -96,10 +103,10 @@ manager replacement, the crash guards and the native subsystems. After the steps
 cd fnv-native
 python3 -I tools/hooks.py --check                                              # the hook manifest
 python3 -I tools/hook_overlay.py --shards ../out/recomp --out build/recomp_hooked  # the recompiled code with the hooks
-tools/build_switch2.sh                                    # build/switch2/fnv_native.nro (copy it to the card as fnv.nro)
+sh tools/build_switch2.sh                                 # build/switch2/fnv_native.nro (copy it to the card as fnv.nro)
 ```
 
-The plain build without fnv-native is `tools/switch2/build.sh port/switch2/fnv_fast make -j8` (in `fnvOunce`). It
+The plain build without fnv-native is `sh tools/switch2/build.sh port/switch2/fnv_fast make -j8` (in `fnvOunce`). It
 gives `port/switch2/fnv_fast/fnv.nro`, but that one lacks the 1.10 crash fixes.
 
 `fnv-native` finds the `fnvOunce` folder by itself (or set `RECOMP=/path/to/fnvOunce`). The first build compiles
