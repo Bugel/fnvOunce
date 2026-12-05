@@ -129,6 +129,24 @@ docs/PROFILE_MAIN_THREAD.md):
   0x00b9f480 adds stay on the game thread in the original order; unknown targets fall back to the original walk.
   FNV_NATIVE_CHECK: 32768 walks, identical sequences. Ultra crowd A/B, 3 pairs: 156.2 -> 166.6 fps (+6.6%).
   FNV_PAR_CULL=0 turns it off.
+- Frame pacing (pal_d3d9.cpp dv_Present): the game thread is woken by the renderer when a frame is done
+  (pal_frame_done_notify) instead of polling in 0.5 ms sleeps, and may run pal_frames_ahead() frames ahead
+  (FNV_FRAMES_AHEAD, Switch fnv_settings.ini frames_ahead, default 2; web stays at 1). The perf line now reports
+  the game's wait in Present and the GPU's busy time per frame (timestamp queries). PC Ultra crowd, 2 rounds: old
+  165.0, 1 ahead 165.9, 2 ahead 166.2 fps: no change on PC, which never waits in Present (0%). On the Switch
+  35-50% of the main thread sat in the end-of-frame call in busy scenes; the console log decides.
+- Narrower barriers between passes (renderer_vk.cpp barrier(), FNV_BARRIER=fine): PC Ultra crowd GPU busy
+  1.20/1.28 ms a frame (all-commands) vs 1.38/1.26 (narrow), fps 166-168 vs 161-164: noise. The PC GPU is not a
+  limit, so this stays off until a console run measures it.
+- Profile after parallel culling (PC Ultra crowd, run/bench/p17_report.md): culling 21% -> 14% of the main thread
+  (ParseObjectAddFrustum 6.1% -> 1.8%). Largest now: render submission 23%, main-camera culling about 16% inclusive
+  (BSCullingProcess::Process, NiNode::OnVisible), D3D9 calls 10% (SetVertexShaderConstantF 2.8%). Main-camera
+  culling is not a pure walk: its OnVisible has about a dozen overrides (BSFadeNode, BSMultiBoundNode/Room, portals,
+  BSTreeNode, BSOrderedNode, BSClearZNode, particle strips...), several writing fade or room state as they go, so
+  splitting it across threads is a project of its own.
+- SetVertexShaderConstantF / SetPixelShaderConstantF compare and copy row by row and send only the first to last
+  changed register (pal_d3d9.cpp const_f). PC Ultra crowd, 2 rounds: 166.9 -> 169.1 fps (+1.3%, near noise); screenshot
+  difference within the run-to-run range.
 
 The Switch build writes the launcher's highest preset (VeryHigh.ini) at 1080p into FalloutPrefs.ini; PC measurements
 since 2026-11-21 use the same preset (run/docs_ultra) with 12 NCR troopers spawned beside the player (FNV_CONSOLE).

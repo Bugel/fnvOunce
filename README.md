@@ -5,8 +5,8 @@ Fallout: New Vegas running natively on the Nintendo Switch 2 as homebrew.
 The original PC `FalloutNV.exe` is statically recompiled to native ARM64 code: no emulator, no JIT. A platform layer
 stands in for Windows, Direct3D 9 (rendered through Vulkan) and DirectSound.
 
-**Status:** playable, work in progress. Runs at full 1080p; frame rate depends on the scene (60 fps in open areas,
-lower in busy ones).
+**Status:** version 1.10. Playable, work in progress. Runs at full 1080p; frame rate depends on the scene (60 fps in
+open areas, lower in busy ones). Saving works. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 You need your own PC copy of the game. This project contains no game files.
 
@@ -17,13 +17,14 @@ You need your own PC copy of the game. This project contains no game files.
 - A Switch 2 that can run homebrew (hbmenu through kaiHEN).
 - An SD card with about 10 GB free (FAT32 or exFAT).
 - Your own PC copy of Fallout: New Vegas.
-- `fnv.nro` from a release, or one you built (see below).
+- `fnv.nro` and `fnv_native.ini` from a release, or ones you built (see below).
 
 ### Install
 
 1. On the SD card, make the folder `switch/fnv/`.
 2. Copy these into it:
    - `fnv.nro`
+   - `fnv_native.ini` (optional: the defaults are the same)
    - `FalloutNV.exe` from your game folder
    - `Fallout_default.ini` from your game folder
    - the whole `Data` folder from your game folder
@@ -31,6 +32,7 @@ You need your own PC copy of the game. This project contains no game files.
 
    ```
    sdmc:/switch/fnv/fnv.nro
+   sdmc:/switch/fnv/fnv_native.ini
    sdmc:/switch/fnv/FalloutNV.exe
    sdmc:/switch/fnv/Fallout_default.ini
    sdmc:/switch/fnv/Data/
@@ -40,8 +42,8 @@ A card reader is much faster than FTP for the 9 GB of game data.
 
 ### Run
 
-Start hbmenu through kaiHEN (hold R while starting a game), then pick **Fallout New Vegas**. The screen stays dark for
-a few seconds while it loads. Close it from the HOME menu.
+Start hbmenu through kaiHEN (hold R while starting a game), then pick **Fallout NV (native port)**. The screen stays
+dark for a few seconds while it loads. Close it from the HOME menu.
 
 ### Settings
 
@@ -54,21 +56,55 @@ a few seconds while it loads. Close it from the HOME menu.
 | `threads=1` | runs AI, particles and animation on extra cores (`0` turns it off) |
 | `profile=1` | writes performance info to `fnv.log` (`0` turns it off) |
 
-Saves are in `sdmc:/switch/fnv/docs/My Games/FalloutNV/`. To update, replace only `fnv.nro`; your saves and data stay.
+`sdmc:/switch/fnv/fnv_native.ini` switches the native-port parts. Every line is optional; the defaults are the tested
+ones:
+
+| Option | Meaning |
+| --- | --- |
+| `FNV_NATIVE_OFF=` | hex addresses of native functions to leave to the original code (comma-separated), `hand` for all hand ports, or `all` |
+| `FNV_ALPHA_SORT_NATIVE=0` | `1` turns on the native alpha-pass sort (off in 1.10: it can hang long sessions) |
+| `FNV_PAR_WALK=0` | `1` turns on the parallel culling walk (off in 1.10 until it has had more testing) |
+| `FNV_JOB_WORKERS=3` | worker threads for the parallel parts |
+
+Saves are in `sdmc:/switch/fnv/docs/My Games/FalloutNV/`. A new save shows up on the card a few seconds after saving.
+To update, replace only `fnv.nro` (and `fnv_native.ini`); your saves and data stay.
 
 If something goes wrong, `sdmc:/switch/fnv/fnv.log` has the log of the last run.
 
 ## Building from source
 
-Needs Linux with Python 3 (with `capstone`) and podman.
+Needs Linux with Python 3 (with `capstone`), git, podman and mingw-w64 (for the Windows headers:
+`sudo apt install mingw-w64`), and your own `FalloutNV.exe`. The recompiler reads the
+game's function list from [fnv_decomp](https://github.com/momusdigital/fnv_decomp), cloned next to this folder:
 
 ```bash
+git clone https://github.com/Bugel/fnvOunce
+git clone https://github.com/momusdigital/fnv_decomp      # must sit next to fnvOunce (or set FNV_DECOMP=/path)
+cd fnvOunce
 podman build -t fnv-ounce -f tools/switch2/Containerfile tools/switch2   # once: the Switch toolchain
-python3 tools/recomp.py --exe /path/to/FalloutNV.exe                      # recompile the game code
-tools/switch2/build.sh port/switch2/fnv_fast make -j8                    # build the NRO
+tools/switch2/build_vkd3d.sh                                              # once: the shader translator, for Switch
+python3 tools/recomp.py --exe /path/to/FalloutNV.exe                      # recompile the game code (out/recomp)
+python3 tools/gen_import_table.py --exe /path/to/FalloutNV.exe            # tables the platform layer includes
+python3 tools/gen_com_tables.py
+python3 tools/gen_d3d9_caps.py
 ```
 
-The result is `port/switch2/fnv_fast/fnv.nro`. The compiler needs 1–2 GB of RAM per job.
+The release `fnv.nro` is the native-port build, which adds [fnv-native](fnv-native/README.md) on top: the memory
+manager replacement, the crash guards and the native subsystems. After the steps above:
+
+```bash
+cd fnv-native
+python3 -I tools/hooks.py --check                                              # the hook manifest
+python3 -I tools/hook_overlay.py --shards ../out/recomp --out build/recomp_hooked  # the recompiled code with the hooks
+tools/build_switch2.sh                                    # build/switch2/fnv_native.nro (copy it to the card as fnv.nro)
+```
+
+The plain build without fnv-native is `tools/switch2/build.sh port/switch2/fnv_fast make -j8` (in `fnvOunce`). It
+gives `port/switch2/fnv_fast/fnv.nro`, but that one lacks the 1.10 crash fixes.
+
+`fnv-native` finds the `fnvOunce` folder by itself (or set `RECOMP=/path/to/fnvOunce`). The first build compiles
+everything and takes a while; the compiler needs 1–2 GB of RAM per job (`JOBS=6` by default).
+`tools/build_hooked.py` builds the PC (Linux) version with the hooks, for testing.
 
 How the recompiler works is in [docs/RECOMP.md](docs/RECOMP.md). The browser build is described in
 [docs/README_browser.md](docs/README_browser.md).
