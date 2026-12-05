@@ -96,7 +96,7 @@ python3 tools/gen_com_tables.py
 python3 tools/gen_d3d9_caps.py
 ```
 
-The release `fnv.nro` is the native-port build, which adds [fnv-native](fnv-native/README.md) on top: the memory
+The release `fnv.nro` is the native-port build, which adds fnv-native on top: the memory
 manager replacement, the crash guards and the native subsystems. After the steps above:
 
 ```bash
@@ -114,9 +114,6 @@ everything and takes a while; the compiler needs 1–2 GB of RAM per job (`JOBS=
 `TSO=0 sh tools/build_switch2.sh` builds without the x86 store order (see the changelog; delete `build/switch2/build`
 when switching, since make does not notice the change).
 `tools/build_hooked.py` builds the PC (Linux) version with the hooks, for testing.
-
-How the recompiler works is in [docs/RECOMP.md](docs/RECOMP.md). The browser build is described in
-[docs/README_browser.md](docs/README_browser.md).
 
 ## Credits
 
