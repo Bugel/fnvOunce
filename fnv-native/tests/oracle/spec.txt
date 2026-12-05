@@ -1,0 +1,50 @@
+# decomp source file (under src/)                               @fnv address
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x00476930   # NiMatrix3::GetRow (raw offsets)
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x004D9AE0   # operator==
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x0043F8D0   # operator*(NiMatrix3)
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x004768C0   # Transpose
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x0043F850   # MakeYRotation
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x004168A0   # MakeRotation
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x004B46A0   # Inverse
+gamebryo2.2/corelibs/nimain/console/nimatrix3.inl                 0x0062C250   # NiTransform::operator*
+gamebryo2.2/corelibs/nimain/console/nitransform.inl               0x004b4880   # NiTransform::CalculateInverse
+fallout_shared/tesobjectweap.cpp                                  0x00524ac0   # MakeXRotation
+fallout_shared/tesnpc.cpp                                         0x004a0c90   # MakeZRotation (raw offsets)
+fallout_shared/globalfunc.cpp                                     0x004b4500   # operator*(NiPoint3)
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a59980   # EigenSolveSymmetric
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a58510   # AcosClamped
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a598a0   # ZeroSmallValues
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a582f0   # TransformVertices
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a588a0   # TransposeTimes
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a59660   # FromEulerAnglesZXY
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a58550   # ExtractAngleAndAxis (stand-in struct)
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a58990   # Tridiagonal
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a592c0   # ToEulerAnglesXYZ
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a59540   # FromEulerAnglesXYZ
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a59780   # FromEulerAnglesZYX
+gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp                 0x00a58b00   # QLAlgorithm
+gamebryo2.2/corelibs/nimain/console/nipoint3.inl                  0x00457990   # NiPoint3::ComputeMagnitude (Length)
+gamebryo2.2/corelibs/nimain/console/nipoint3.inl                  0x00457910   # NiPoint3::GetLengthSquared (Unitize)
+gamebryo2.2/corelibs/nimain/console/nipoint3.inl                  0x0053d1a0   # NiPoint3::CrossProduct (UnitCross)
+fallout_shared/tesland.cpp                                        0x0053d280   # NiPoint3 * (1/s)
+gamebryo2.2/corelibs/nimain/console/nipoint3_console.cpp          0x00a7e960   # NormalizePoints (sqrt table)
+gamebryo2.2/corelibs/nimain/nipoint3.cpp                          0x00a59b50   # BuildSqrtLut
+gamebryo2.2/corelibs/nianimation/niposdata.inl                    0x004a3760   # NiPosData::ComputePositionAtTime (scalar * point)
+gamebryo2.2/corelibs/nimain/nitransform.cpp                       0x00a86bf0   # NiTransform::ResetToIdentity
+gamebryo2.2/corelibs/nimain/nitransform.cpp                       0x00a86c30   # TransformNotEqual (__fastcall)
+staging/blk_00a80000_o2.cpp                                       0x00a811f0   # NiFastATan2
+staging/blk_00420000_od.cpp                                       0x00438b90   # BSSimpleArray ShouldGrow (raw offsets)
+staging/blk_009a0000_od.cpp                                       0x009a3910   # BSSimpleArray GetNewSizeForGrow
+staging/blk_006e0000_od.cpp                                       0x006f3170   # BSSimpleArray HasSufficientCapacity (raw offsets)
+staging/blk_00860000_od.cpp                                       0x00869600   # BSSimpleArray GetOptimalCapacity (raw offsets)
+gamebryo2.2/corelibs/nimain/nitarray.inl                          0x0096ad30   # NiTArray::SetSize (template)
+gamebryo2.2/corelibs/nimain/nitarray.inl                          0x0096ae90   # NiTArray::SetAt (template)
+gamebryo2.2/corelibs/nimain/nitarray.inl                          0x00470000   # NiTArray::SetAtGrow (template)
+fallout_shared/globalfunc.cpp                                     0x004b6190   # NiPoint3::Dot(void*) (NiPlane::Distance's callee)
+fallout_shared/globalfunc.cpp                                     0x004b6160   # NiPlane::Distance
+fallout_shared/bgsprimitive.cpp                                   0x004a51d0   # NiBound::SetCenterAndRadius
+fallout_shared/bgsprimitive.cpp                                   0x004a5250   # NiBound::operator=
+fallout_shared/globalfunc.cpp                                     0x0063f790   # NiBound::SetRadius
+fallout_shared/globalfunc.cpp                                     0x004b6100   # NiBound::WhichSide
+gamebryo2.2/corelibs/nimain/nibound.inl                           0x00a7fdd0   # NiBound::Update
+bsshader/bsorderednode.cpp                                        0x00a926b0   # NiBound::IsDifferent

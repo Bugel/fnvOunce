@@ -1,0 +1,3 @@
+// difforacle shim
+#pragma once
+#include <stdarg.h>

@@ -1,0 +1,4 @@
+// difforacle shim: the decomp's C++ standard headers for the clang MSVC target (no MSVC STL here)
+#pragma once
+#include <stddef.h>
+namespace std { using ::size_t; using ::ptrdiff_t; typedef decltype(nullptr) nullptr_t; }

@@ -1,0 +1,3 @@
+# decomp source file (under src/)                               @fnv address
+bsshader/bsbatchrenderer.cpp                                      0x00b99630   # SortList: bottom-up merge sort of a pass list
+bsshader/bsbatchrenderer.cpp                                      0x00b98b20   # CompareSortPassesByDepth (the alpha-pass comparator)
